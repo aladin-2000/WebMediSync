@@ -1,5 +1,5 @@
 <div class="app">
-  <app-sidebar [activeView]="activeView" (viewChange)="onViewChange($event)"></app-sidebar>
+  <app-sidebar [activeView]="activeView" [demandesEnAttenteMaj]="demandesEnAttente" (viewChange)="onViewChange($event)"></app-sidebar>
 
   <div class="main">
     <div class="content">
@@ -11,6 +11,12 @@
       }
       @if (activeView === 'creneaux') {
         <app-creneaux></app-creneaux>
+      }
+      @if (activeView === 'demandes') {
+        <app-medecin-demandes
+          (enAttenteChange)="demandesEnAttente = $event"
+          (navigateTo)="onViewChange($event)">
+        </app-medecin-demandes>
       }
       @if (activeView === 'historique') {
         <app-historique></app-historique>

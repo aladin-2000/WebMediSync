@@ -1,0 +1,44 @@
+<div class="demandes-view">
+  <div class="page-header">
+    <div>
+      <h1><i class="ti ti-send"></i> Mes demandes de rendez-vous</h1>
+      <p class="subtitle">Demandes envoyées aux médecins sans créneau : le médecin fixe la date et l'heure.</p>
+    </div>
+    <!-- Ouvre « Chercher un médecin » directement sur l'onglet « Demander un RDV » -->
+    <button class="btn-primary" (click)="navigateTo.emit('search-demander-rdv')">
+      <i class="ti ti-send"></i> Demander un rendez-vous
+    </button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    @for (o of onglets; track o.cle) {
+      <button type="button" role="tab" [attr.aria-selected]="onglet === o.cle" [class.active]="onglet === o.cle" (click)="onglet = o.cle">
+        {{ o.libelle }} <span class="count">{{ compte(o.cle) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (errorMessage) {
+    <div class="banner error"><i class="ti ti-alert-circle"></i> {{ errorMessage }}</div>
+  }
+
+  @if (isLoading) {
+    <p class="info-text">Chargement…</p>
+  } @else if (demandesAffichees.length === 0) {
+    <div class="empty">
+      <i class="ti ti-inbox"></i>
+      <p>Aucune demande {{ libelleVide }}.</p>
+    </div>
+  } @else {
+    <div class="cards">
+      @for (d of demandesAffichees; track d.id) {
+        <app-demande-card
+          [demande]="d"
+          [enCours]="enCours === d.id"
+          (annuler)="annuler($event)"
+          (voirPlanning)="navigateTo.emit('planning')">
+        </app-demande-card>
+      }
+    </div>
+  }
+</div>

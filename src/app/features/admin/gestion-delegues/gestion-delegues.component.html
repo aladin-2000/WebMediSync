@@ -1,21 +1,10 @@
 <div class="page">
   <div class="page-header">
-    <h2>Lister les délégués</h2>
-    <div class="header-actions">
-      <div class="filter-bar">
-        <label for="filtreLabo">Filtrer par laboratoire :</label>
-        <select id="filtreLabo" name="filtreLabo" [(ngModel)]="filtreLaboId" (ngModelChange)="onFiltreChange()">
-          <option value="">Tous les laboratoires</option>
-          @for (labo of laboratoires; track labo.id) {
-            <option [value]="labo.id">{{ labo.nom }}</option>
-          }
-        </select>
-      </div>
-      <button class="btn primary" (click)="openCreateModal()">
-        <i class="ti ti-plus"></i>
-        Créer un délégué
-      </button>
-    </div>
+    <h2>Gérer les délégués</h2>
+    <button class="btn primary" (click)="openAddModal()">
+      <i class="ti ti-plus"></i>
+      Ajouter un délégué
+    </button>
   </div>
 
   @if (successMessage) {
@@ -31,123 +20,224 @@
 
   @if (isLoading) {
     <p class="info-text">Chargement...</p>
-  } @else if (filteredDelegues.length === 0) {
-    <p class="info-text">Aucun délégué trouvé.</p>
+  } @else if (delegues.length === 0) {
+    <p class="info-text">Aucun délégué enregistré.</p>
   } @else {
+    <!-- Barre de recherche et filtres -->
+    <div class="toolbar">
+      <div class="search-box">
+        <i class="ti ti-search"></i>
+        <input
+          type="text"
+          [(ngModel)]="recherche"
+          (ngModelChange)="onFiltresChange()"
+          placeholder="Rechercher (nom, email, laboratoire, téléphone…)"
+          aria-label="Rechercher un délégué"
+        >
+        @if (recherche) {
+          <button type="button" class="search-clear" (click)="recherche = ''; onFiltresChange()" aria-label="Effacer la recherche">
+            <i class="ti ti-x"></i>
+          </button>
+        }
+      </div>
+
+      <div class="filters">
+        <select [(ngModel)]="filtreLaboId" (ngModelChange)="onFiltresChange()" aria-label="Filtrer par laboratoire" [class.active]="filtreLaboId">
+          <option value="">Tous les laboratoires</option>
+          <option [value]="sansLaboratoire">— Sans laboratoire —</option>
+          @for (labo of laboratoires; track labo.id) {
+            <option [value]="labo.id">{{ labo.nom }}</option>
+          }
+        </select>
+        <select [(ngModel)]="filtreStatut" (ngModelChange)="onFiltresChange()" aria-label="Filtrer par statut" [class.active]="filtreStatut">
+          <option value="">Tous les statuts</option>
+          <option value="actif">Actif</option>
+          <option value="inactif">Inactif</option>
+        </select>
+      </div>
+
+      <div class="toolbar-footer">
+        <span class="result-count">
+          {{ deleguesFiltres.length }} délégué{{ deleguesFiltres.length > 1 ? 's' : '' }}
+          @if (filtresActifs) { sur {{ delegues.length }} }
+        </span>
+        @if (filtresActifs) {
+          <button type="button" class="btn-link" (click)="reinitialiserFiltres()">
+            <i class="ti ti-filter-off"></i> Réinitialiser
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (deleguesFiltres.length === 0) {
+      <div class="no-result">
+        <p>Aucun délégué ne correspond aux critères.</p>
+        <button type="button" class="btn-link" (click)="reinitialiserFiltres()">Réinitialiser les filtres</button>
+      </div>
+    } @else {
+    <div class="table-scroll">
     <table class="medecins-table">
       <thead>
         <tr>
-          <th>Nom</th>
-          <th>Prénom</th>
-          <th>Laboratoire</th>
-          <th>Téléphone</th>
-          <th>Date d'inscription</th>
-          <th>Statut</th>
+          @for (col of [
+            { key: 'nom', label: 'Nom' },
+            { key: 'prenom', label: 'Prénom' },
+            { key: 'email', label: 'Email' },
+            { key: 'laboratoire', label: 'Laboratoire' },
+            { key: 'telephone', label: 'Téléphone' },
+            { key: 'inscription', label: 'Date d\'inscription' },
+            { key: 'statut', label: 'Statut' }
+          ]; track col.key) {
+            <th [attr.aria-sort]="ariaSort($any(col.key))">
+              <button type="button" class="th-sort" [class.active]="sortKey === col.key" (click)="trierPar($any(col.key))">
+                {{ col.label }}
+                <i class="ti" [class.ti-arrows-sort]="sortKey !== col.key" [class.ti-sort-ascending]="sortKey === col.key && sortDir === 'asc'" [class.ti-sort-descending]="sortKey === col.key && sortDir === 'desc'"></i>
+              </button>
+            </th>
+          }
           <th></th>
         </tr>
       </thead>
       <tbody>
         @for (delegue of paginatedDelegues; track delegue.id) {
-          <tr [class.inactive-row]="!delegue.isActive">
+          <tr>
             <td>{{ delegue.nom }}</td>
             <td>{{ delegue.prenom }}</td>
-            <td>{{ delegue.laboratoireId ? laboNom(delegue.laboratoireId) : (delegue.laboName || '—') }}</td>
+            <td class="cell-email">
+              @if (delegue.email) { <a [href]="'mailto:' + delegue.email" [title]="delegue.email">{{ delegue.email }}</a> } @else { — }
+            </td>
+            <td>
+              {{ laboLibelle(delegue) || '—' }}
+              @if (!delegue.laboratoireId && delegue.laboName) { <span class="badge-pending">non rattaché</span> }
+            </td>
             <td>
               {{ (delegue.telephone | phone) || '—' }}
-              @if (delegue.telephone2) { <br><small>{{ delegue.telephone2 | phone }}</small> }
+              @if (delegue.telephone2) { <span class="phone2-hint">{{ delegue.telephone2 | phone }}</span> }
             </td>
             <td>{{ formatDate(delegue.createdAt) }}</td>
             <td>
-              <span class="badge" [class.success]="delegue.isActive" [class.neutral]="!delegue.isActive">
+              <span class="status-badge" [class.actif]="delegue.isActive" [class.inactif]="!delegue.isActive">
                 {{ delegue.isActive ? 'Actif' : 'Inactif' }}
               </span>
             </td>
             <td class="actions">
-              <button class="btn" (click)="openEditModal(delegue)">
+              <button class="btn" (click)="openEditModal(delegue)" title="Modifier">
                 <i class="ti ti-pencil"></i>
-                Modifier
               </button>
-              <button class="btn" [class.danger]="delegue.isActive" [class.navy]="!delegue.isActive" (click)="toggleActif(delegue)">
+              <button
+                class="btn toggle-actif"
+                [class.to-disable]="delegue.isActive"
+                [class.to-enable]="!delegue.isActive"
+                [disabled]="togglingId === delegue.id"
+                (click)="basculerActif(delegue)"
+                [title]="delegue.isActive ? 'Désactiver le compte' : 'Activer le compte'"
+              >
                 <i class="ti" [class.ti-user-off]="delegue.isActive" [class.ti-user-check]="!delegue.isActive"></i>
-                {{ delegue.isActive ? 'Désactiver' : 'Réactiver' }}
+                {{ delegue.isActive ? 'Désactiver' : 'Activer' }}
+              </button>
+              <button class="btn danger" (click)="hardDeleteDelegue(delegue)" title="Supprimer définitivement">
+                <i class="ti ti-trash"></i>
               </button>
             </td>
           </tr>
         }
       </tbody>
     </table>
+    </div>
 
     <app-pagination
-      [totalItems]="filteredDelegues.length"
+      [totalItems]="deleguesFiltres.length"
       [pageSize]="pageSize"
       [currentPage]="currentPage"
+      [pageSizeOptions]="pageSizeOptions"
       (pageChange)="onPageChange($event)"
+      (pageSizeChange)="onPageSizeChange($event)"
     ></app-pagination>
+    }
   }
 </div>
 
 <app-modal
-  [title]="isCreating ? 'Créer un délégué' : 'Modifier le délégué'"
+  [title]="editingDelegue ? 'Modifier le délégué' : 'Ajouter un délégué'"
   [visible]="showModal"
+  [maxWidth]="720"
   (close)="closeModal()"
 >
   <div class="modal-body">
-    <form (ngSubmit)="onSubmit()">
-      @if (isCreating) {
+  <form (ngSubmit)="onSubmit()">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input
+          type="email" id="email" name="email" autocomplete="off"
+          [(ngModel)]="form.email" required placeholder="adresse@exemple.com"
+        >
+      </div>
+      @if (!editingDelegue) {
         <div class="form-group">
-          <label for="email">Email</label>
-          <input type="email" id="email" name="email" [(ngModel)]="form.email" required>
+          <label for="password">Mot de passe</label>
+          <div class="password-field">
+            <input
+              [type]="showPassword ? 'text' : 'password'" id="password" name="password" autocomplete="new-password"
+              spellcheck="false" [(ngModel)]="form.password" placeholder="10 caractères min."
+            >
+            <button type="button" class="toggle-password" (click)="showPassword = !showPassword"
+                    [attr.aria-label]="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'">
+              <i class="ti" [class.ti-eye-off]="showPassword" [class.ti-eye]="!showPassword"></i>
+            </button>
+          </div>
+          <app-password-strength [password]="form.password"></app-password-strength>
+          <small class="field-hint">Communiquez ce mot de passe au délégué ; il devra le changer à sa première connexion.</small>
         </div>
       }
+    </div>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label for="nom">Nom</label>
-          <input type="text" id="nom" name="nom" [(ngModel)]="form.nom" required>
-        </div>
-        <div class="form-group">
-          <label for="prenom">Prénom</label>
-          <input type="text" id="prenom" name="prenom" [(ngModel)]="form.prenom" required>
-        </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="nom">Nom</label>
+        <input type="text" id="nom" name="nom" [(ngModel)]="form.nom" required>
       </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label for="telephone">Téléphone</label>
-          <input type="tel" appPhoneMask id="telephone" name="telephone" [(ngModel)]="form.telephone">
-        </div>
-        <div class="form-group">
-          <label for="telephone2">Téléphone 2 (optionnel)</label>
-          <input type="tel" appPhoneMask id="telephone2" name="telephone2" [(ngModel)]="form.telephone2">
-        </div>
-        <div class="form-group">
-          <label for="laboratoire">Laboratoire</label>
-          <select id="laboratoire" name="laboratoire" [(ngModel)]="form.laboratoireId" [required]="isCreating">
-            @if (!isCreating) {
-              <option value="">Aucun</option>
-            } @else {
-              <option value="" disabled>Choisir un laboratoire</option>
-            }
-            @for (labo of laboratoires; track labo.id) {
-              <option [value]="labo.id">{{ labo.nom }}</option>
-            }
-          </select>
-        </div>
+      <div class="form-group">
+        <label for="prenom">Prénom</label>
+        <input type="text" id="prenom" name="prenom" [(ngModel)]="form.prenom" required>
       </div>
-
-      @if (formError) {
-        <div class="error-banner">
-          <i class="ti ti-alert-triangle"></i>
-          <span>{{ formError }}</span>
-        </div>
+    </div>
+    <div class="form-group">
+      <label for="laboratoire">Laboratoire</label>
+      <select id="laboratoire" name="laboratoire" [(ngModel)]="form.laboratoireId" required>
+        <option value="" disabled>Choisir un laboratoire</option>
+        @for (labo of laboratoires; track labo.id) {
+          <option [value]="labo.id">{{ labo.nom }}</option>
+        }
+      </select>
+      @if (editingDelegue && !editingDelegue.laboratoireId && editingDelegue.laboName) {
+        <small class="field-hint">Laboratoire saisi à l'inscription : {{ editingDelegue.laboName }}</small>
       }
-
-      <div class="modal-actions">
-        <button type="button" class="btn" (click)="closeModal()">Annuler</button>
-        <button type="submit" class="btn primary" [disabled]="isSaving">
-          {{ isSaving ? 'Enregistrement...' : (isCreating ? 'Créer le compte' : 'Enregistrer') }}
-        </button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="telephone">Numéro de téléphone</label>
+        <input type="tel" appPhoneMask id="telephone" name="telephone" [(ngModel)]="form.telephone">
       </div>
-    </form>
+      <div class="form-group">
+        <label for="telephone2">Téléphone 2 (optionnel)</label>
+        <input type="tel" appPhoneMask id="telephone2" name="telephone2" [(ngModel)]="form.telephone2">
+      </div>
+    </div>
+
+    @if (formError) {
+      <div class="error-banner">
+        <i class="ti ti-alert-triangle"></i>
+        <span>{{ formError }}</span>
+      </div>
+    }
+
+    <div class="modal-actions">
+      <button type="button" class="btn" (click)="closeModal()">Annuler</button>
+      <button type="submit" class="btn primary" [disabled]="isSaving">
+        {{ isSaving ? 'Enregistrement...' : 'Enregistrer' }}
+      </button>
+    </div>
+  </form>
   </div>
 </app-modal>

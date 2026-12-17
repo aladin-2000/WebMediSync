@@ -39,6 +39,14 @@
       <i class="ti ti-calendar"></i> Mon planning
     </div>
 
+    <!-- Page: Demandes de rendez-vous (sans créneau) -->
+    <div
+      class="nav-item"
+      [class.active]="activePage === 'demandes'"
+      (click)="navigate('demandes')">
+      <i class="ti ti-send"></i> Mes demandes
+    </div>
+
     <!-- Divider -->
     <div class="divider"></div>
 

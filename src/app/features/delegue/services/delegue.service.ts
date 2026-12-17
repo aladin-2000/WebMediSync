@@ -65,4 +65,9 @@ export class DelegueService {
       `${this.baseUrl}/${id}/admin-activer`, { laboratoireId }
     );
   }
+
+  /** Admin : suppression définitive (compte, demandes et rendez-vous compris). */
+  hardDelete(id: string): Observable<ApiResponse<null>> {
+    return this.http.delete<ApiResponse<null>>(`${this.baseUrl}/${id}/permanent`);
+  }
 }

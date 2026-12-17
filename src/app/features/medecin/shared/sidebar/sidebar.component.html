@@ -22,6 +22,12 @@
     <div class="nav-item" [class.active]="activeView === 'creneaux'" (click)="navigate('creneaux')">
       <i class="ti ti-calendar-event"></i> Rendez-vous
     </div>
+    <div class="nav-item" [class.active]="activeView === 'demandes'" (click)="navigate('demandes')">
+      <i class="ti ti-inbox"></i> Demandes de RDV
+      @if (demandesEnAttente > 0) {
+        <span class="badge-notif">{{ demandesEnAttente }}</span>
+      }
+    </div>
 
     <div class="divider"></div>
 

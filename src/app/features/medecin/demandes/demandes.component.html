@@ -1,0 +1,143 @@
+<div class="demandes-view">
+  <div class="page-header">
+    <h1><i class="ti ti-inbox"></i> Demandes de rendez-vous</h1>
+    <p class="subtitle">Des délégués souhaitent vous rencontrer : fixez un créneau ou déclinez la demande.</p>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="onglet === 'EN_ATTENTE'" [class.active]="onglet === 'EN_ATTENTE'" (click)="onglet = 'EN_ATTENTE'">
+      En attente <span class="count">{{ enAttente.length }}</span>
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="onglet === 'TRAITEES'" [class.active]="onglet === 'TRAITEES'" (click)="onglet = 'TRAITEES'">
+      Traitées <span class="count">{{ traitees.length }}</span>
+    </button>
+  </div>
+
+  @if (successMessage) {
+    <div class="banner success"><i class="ti ti-circle-check"></i> {{ successMessage }}</div>
+  }
+  @if (errorMessage) {
+    <div class="banner error"><i class="ti ti-alert-circle"></i> {{ errorMessage }}</div>
+  }
+
+  @if (isLoading) {
+    <p class="info-text">Chargement…</p>
+  } @else if (demandesAffichees.length === 0) {
+    <div class="empty">
+      <i class="ti ti-inbox"></i>
+      <p>{{ onglet === 'EN_ATTENTE' ? 'Aucune demande en attente.' : 'Aucune demande traitée.' }}</p>
+    </div>
+  } @else {
+    <div class="cards">
+      @for (d of demandesAffichees; track d.id) {
+        <div class="card" [class]="'card ' + classeStatut(d.statut)">
+          <div class="card-head">
+            <div>
+              <div class="delegue">
+                {{ d.deleguePrenom }} {{ d.delegueNom }}
+                <span class="labo" [class.vide]="!d.laboratoireNom"> Labo : {{ d.laboratoireNom || 'non renseigné' }}</span>
+              </div>
+              <div class="sub">
+                @if (d.delegueTelephone) { <span class="tel"><i class="ti ti-phone"></i> {{ d.delegueTelephone }}</span> }
+              </div>
+            </div>
+            <span class="badge" [class]="'badge ' + classeStatut(d.statut)">{{ statutLibelles[d.statut] }}</span>
+          </div>
+
+          <!-- Préférences du délégué : quand il souhaite le rendez-vous -->
+          <div class="preference">
+            <div class="preference-titre"><i class="ti ti-calendar-time"></i> Préférence du délégué</div>
+            <p>{{ preferenceTexte(d) }}</p>
+          </div>
+
+          @if (d.message) {
+            <p class="message">« {{ d.message }} »</p>
+          }
+
+          <div class="meta">
+            <span><i class="ti ti-clock"></i> Reçue le {{ d.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</span>
+          </div>
+
+          @if (d.statut === 'ACCEPTEE' && d.dateRendezVous) {
+            <div class="rdv-fixe">
+              <i class="ti ti-calendar-check"></i>
+              RDV le <strong>{{ formatDate(d.dateRendezVous) }}</strong> à <strong>{{ heure(d.heureDebut) }}</strong>
+            </div>
+          }
+          @if (d.statut === 'REFUSEE') {
+            <div class="refus">Refusée{{ d.motifRefus ? ' — « ' + d.motifRefus + ' »' : '' }}</div>
+          }
+          @if (d.statut === 'ANNULEE') {
+            <div class="refus annulee">Retirée par le délégué.</div>
+          }
+
+          @if (d.statut === 'EN_ATTENTE') {
+            <div class="actions">
+              <button class="btn" (click)="ouvrirRefuser(d)"><i class="ti ti-x"></i> Refuser</button>
+              <button class="btn primary" (click)="ouvrirFixer(d)"><i class="ti ti-calendar-plus"></i> Fixer un créneau</button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- ============ Popup : Fixer un créneau ============ -->
+<app-modal title="Fixer un créneau" [visible]="showFixer" [maxWidth]="560" (close)="fermerFixer()">
+  <div class="modal-body">
+    @if (demandeActive) {
+      <div class="rappel">
+        <strong>{{ demandeActive.deleguePrenom }} {{ demandeActive.delegueNom }}</strong>
+        <span class="labo" [class.vide]="!demandeActive.laboratoireNom"> Labo : {{ demandeActive.laboratoireNom || 'non renseigné' }}</span>
+        <div class="rappel-pref"><i class="ti ti-calendar-time"></i> {{ preferenceTexte(demandeActive) }}</div>
+      </div>
+    }
+
+    <!-- Toujours une date + une heure : un créneau libre existant à ce moment est réutilisé -->
+    <div class="nouveau">
+      <div class="field">
+        <label for="nv-date">Date</label>
+        <input id="nv-date" type="date" [min]="todayISO" [(ngModel)]="nouvelleDate">
+        @if (nouvelleDateWeekend) { <span class="warn">Pas de rendez-vous le week-end.</span> }
+      </div>
+      <div class="field">
+        <label>Heure de début</label>
+        <app-time-input [(ngModel)]="nouvelleHeure"></app-time-input>
+        @if (heureFinNouveau) { <span class="hint">Fin à {{ heureFinNouveau }} (créneau de 15 min)</span> }
+      </div>
+    </div>
+
+    @if (fixerError) {
+      <div class="banner error"><i class="ti ti-alert-triangle"></i> {{ fixerError }}</div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button class="btn" (click)="fermerFixer()">Annuler</button>
+    <button class="btn primary" [disabled]="isSaving" (click)="confirmerFixer()">
+      <i class="ti ti-check"></i> {{ isSaving ? 'Enregistrement…' : 'Confirmer le rendez-vous' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- ============ Popup : Refuser ============ -->
+<app-modal title="Refuser la demande" [visible]="showRefuser" (close)="fermerRefuser()">
+  <div class="modal-body">
+    @if (demandeActive) {
+      <p class="intro">Refuser la demande de <strong>{{ demandeActive.deleguePrenom }} {{ demandeActive.delegueNom }}</strong> ?</p>
+    }
+    <div class="field">
+      <label for="motif-refus">Motif (optionnel)</label>
+      <textarea id="motif-refus" rows="3" maxlength="1000" [(ngModel)]="motifRefus" placeholder="Ex. : agenda complet ce mois-ci"></textarea>
+    </div>
+    @if (refuserError) {
+      <div class="banner error"><i class="ti ti-alert-triangle"></i> {{ refuserError }}</div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button class="btn" (click)="fermerRefuser()">Annuler</button>
+    <button class="btn danger" [disabled]="isSaving" (click)="confirmerRefuser()">
+      <i class="ti ti-x"></i> {{ isSaving ? 'Envoi…' : 'Refuser' }}
+    </button>
+  </div>
+</app-modal>

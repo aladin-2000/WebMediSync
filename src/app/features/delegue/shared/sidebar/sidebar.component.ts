@@ -16,7 +16,7 @@ import { phoneError } from '../../../../shared/phone/phone.util';
 // 3 pages: Recherche, Planning, Historique
 // ============================================
 
-export type PageName = 'home' | 'search' | 'planning' | 'history' | 'notifications' | 'notes';
+export type PageName = 'home' | 'search' | 'planning' | 'demandes' | 'history' | 'notifications' | 'notes';
 
 const NOTIF_POLL_INTERVAL_MS = 10000;
 

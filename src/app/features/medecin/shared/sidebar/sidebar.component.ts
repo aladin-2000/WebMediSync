@@ -14,8 +14,9 @@ import { ModalComponent } from '../modal/modal.component';
 import { EtablissementComboboxComponent } from '../../../../shared/etablissement-combobox/etablissement-combobox.component';
 import { PhoneMaskDirective } from '../../../../shared/phone/phone-mask.directive';
 import { phoneError } from '../../../../shared/phone/phone.util';
+import { DemandeRdvService } from '../../../../core/services/demande-rdv.service';
 
-export type ViewName = 'home' | 'calendar' | 'recurrences' | 'creneaux' | 'historique' | 'notifications' | 'notes';
+export type ViewName = 'home' | 'calendar' | 'recurrences' | 'creneaux' | 'demandes' | 'historique' | 'notifications' | 'notes';
 
 const NOTIF_POLL_INTERVAL_MS = 10000;
 
@@ -56,6 +57,15 @@ export class SidebarComponent implements OnInit, OnDestroy {
 
   notifications: NotificationResponse[] = [];
   unreadCount = 0;
+  /** Demandes de rendez-vous en attente (badge « Demandes de RDV »). */
+  demandesEnAttente = 0;
+
+  /** Mis à jour immédiatement par la page « Demandes de RDV » quand le médecin en traite une. */
+  @Input() set demandesEnAttenteMaj(valeur: number | null) {
+    if (valeur !== null) {
+      this.demandesEnAttente = valeur;
+    }
+  }
   private previousUnreadCount = 0;
   private notifPollHandle: ReturnType<typeof setInterval> | null = null;
 
@@ -67,6 +77,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
     private medecinService: MedecinService,
     private etablissementService: EtablissementService,
     private notificationService: NotificationService,
+    private demandeRdvService: DemandeRdvService,
     private notificationSoundService: NotificationSoundService,
     private router: Router
   ) {
@@ -129,6 +140,13 @@ export class SidebarComponent implements OnInit, OnDestroy {
   }
 
   loadNotifications(): void {
+    this.demandeRdvService.nombreEnAttente().subscribe({
+      next: (response) => {
+        if (response.success) {
+          this.demandesEnAttente = response.data.nombre;
+        }
+      },
+    });
     this.notificationService.getMesNotifications().subscribe({
       next: (response) => {
         if (response.success) {

@@ -8,11 +8,27 @@
       <div class="hero">
         <div class="hero-text">
           <h1><i class="ti ti-stethoscope"></i> Trouver un médecin</h1>
-          <p class="subtitle">Recherchez un médecin disponible et réservez un rendez-vous en quelques clics</p>
+          @if (modeRdv === 'reserver-rdv') {
+            <p class="subtitle">Choisissez un créneau déjà publié par le médecin : rendez-vous confirmé immédiatement.</p>
+          } @else {
+            <p class="subtitle">Envoyez une demande au médecin : il fixera lui-même la date et l'heure.</p>
+          }
         </div>
         <div class="hero-deco">
           <i class="ti ti-calendar-heart"></i>
         </div>
+      </div>
+
+      <!-- Mode : réserver un RDV (créneau publié par le médecin) ou demander un RDV (le médecin fixe le créneau) -->
+      <div class="mode-switch" role="tablist" aria-label="Type de rendez-vous">
+        <button type="button" role="tab" [attr.aria-selected]="modeRdv === 'reserver-rdv'"
+                [class.active]="modeRdv === 'reserver-rdv'" (click)="changerModeRdv('reserver-rdv')">
+          <span class="tab-title"><i class="ti ti-calendar-check"></i> Réserver un <span class="long">rendez-vous</span><span class="short">RDV</span></span>
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="modeRdv === 'demander-rdv'"
+                [class.active]="modeRdv === 'demander-rdv'" (click)="changerModeRdv('demander-rdv')">
+          <span class="tab-title"><i class="ti ti-send"></i> Demander un <span class="long">rendez-vous</span><span class="short">RDV</span></span>
+        </button>
       </div>
 
       <!-- Formulaire de recherche -->
@@ -48,6 +64,7 @@
             }
           </select>
         </div>
+        @if (modeRdv === 'reserver-rdv') {
         <div class="field">
           <label><i class="ti ti-calendar"></i> Période de disponibilité</label>
           <div class="date-range">
@@ -76,6 +93,7 @@
             </div>
           </div>
         </div>
+        }
 
         <button class="btn-search" [disabled]="isSearching" (click)="rechercher()">
           <i class="ti ti-search"></i> {{ isSearching ? 'Recherche...' : 'Rechercher' }}
@@ -129,6 +147,8 @@
                 }
               </div>
 
+
+
               <div class="doctor-arrow">
                 <i class="ti ti-chevron-right"></i>
               </div>
@@ -160,6 +180,55 @@
         </button>
       </div>
 
+      @if (modeRdv === 'demander-rdv') {
+        <!-- Onglet « Demander » : demandes du délégué auprès de ce médecin -->
+        <div class="demandes-medecin">
+          <div class="demandes-head">
+            <div class="avail-title"><i class="ti ti-send"></i> Mes demandes auprès de ce médecin</div>
+            <button type="button" class="btn-demande" (click)="ouvrirDemande(selectedDoctor)">
+              <i class="ti ti-send"></i> Demander un rendez-vous
+            </button>
+          </div>
+
+          @if (demandeEnAttente) {
+            <div class="info-banner warning">
+              <i class="ti ti-info-circle"></i>
+              <span>Vous avez déjà une demande en attente auprès de ce médecin.</span>
+            </div>
+          }
+
+          @if (demandesError) {
+            <div class="info-banner danger">
+              <i class="ti ti-alert-triangle"></i>
+              <span>{{ demandesError }}</span>
+            </div>
+          }
+
+          @if (isLoadingDemandes) {
+            <div class="empty-state">
+              <i class="ti ti-loader-2 spin"></i>
+              <p>Chargement de vos demandes...</p>
+            </div>
+          } @else if (demandesMedecin.length === 0 && !demandesError) {
+            <div class="empty-state">
+              <i class="ti ti-inbox"></i>
+              <p>Vous n'avez encore envoyé aucune demande à ce médecin</p>
+            </div>
+          } @else {
+            <div class="demandes-list">
+              @for (d of demandesMedecin; track d.id) {
+                <app-demande-card
+                  [demande]="d"
+                  [afficherMedecin]="false"
+                  [enCours]="annulationEnCours === d.id"
+                  (annuler)="annulerDemande($event)">
+                </app-demande-card>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+
       @if (creneauxError) {
         <div class="info-banner danger">
           <i class="ti ti-alert-triangle"></i>
@@ -174,9 +243,9 @@
           <p>Chargement des créneaux...</p>
         </div>
       } @else if (creneaux.length === 0) {
-        <div class="empty-state"> 
+        <div class="empty-state">
           <i class="ti ti-calendar-x"></i>
-          <p>Aucune disponibilité pour {{ formatDate(searchDate) }}</p>
+          <p>Aucune disponibilité sur la période choisie</p>
         </div>
       } @else {
         @for (searchDate_i of datesEntreDebutFin ; track searchDate_i; let i=$index){
@@ -198,6 +267,7 @@
             </div>
           </div>
         }
+      }
       }
     </div>
   }
@@ -283,3 +353,13 @@
   </div>
 
 </app-modal>
+
+<!-- ====================================================
+     MODAL: Demande de rendez-vous (sans créneau)
+     ==================================================== -->
+<app-demande-rdv-modal
+  [visible]="showDemandeModal"
+  [medecin]="medecinDemande"
+  (envoyee)="onDemandeEnvoyee($event)"
+  (close)="fermerDemande()">
+</app-demande-rdv-modal>

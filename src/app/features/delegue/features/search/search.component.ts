@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../shared/modal/modal.component';
@@ -10,16 +10,43 @@ import { RendezVousService } from '../../services/rendezvous.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { DAYS_LABELS_LONG } from '../../../medecin/shared/date-labels.constants';
 import { TimeInputComponent } from '../../../../shared/time-input/time-input.component';
+import { DemandeRdvModalComponent, MedecinCible } from '../../shared/demande-rdv-modal/demande-rdv-modal.component';
+import { DemandeCardComponent } from '../../shared/demande-card/demande-card.component';
+import { DemandeRdvService } from '../../../../core/services/demande-rdv.service';
+import { DemandeRdv } from '../../models/demande-rdv.model';
+
+/**
+ * Onglets de la recherche :
+ * - 'reserver-rdv' : le délégué choisit un créneau déjà publié par le médecin (RDV confirmé immédiatement).
+ * - 'demander-rdv' : le délégué envoie une demande, le médecin fixe lui-même la date et l'heure.
+ */
+export type ModeRdv = 'reserver-rdv' | 'demander-rdv';
 
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModalComponent, TimeInputComponent],
+  imports: [CommonModule, FormsModule, ModalComponent, TimeInputComponent, DemandeRdvModalComponent, DemandeCardComponent],
   templateUrl: './search.component.html',
   styleUrls: ['./search.component.css'],
 })
-export class SearchComponent {
+export class SearchComponent implements OnInit {
   readonly todayISO = new Date().toISOString().split('T')[0];
+
+  /** Onglet ouvert à l'arrivée sur la page (ex. 'demander-rdv' depuis « Mes demandes »). */
+  @Input() modeRdvInitial: ModeRdv = 'reserver-rdv';
+
+  /** Onglet actif. */
+  modeRdv: ModeRdv = 'reserver-rdv';
+
+  // Demande de rendez-vous
+  showDemandeModal = false;
+  medecinDemande: MedecinCible | null = null;
+
+  // Onglet « Demander un RDV » : demandes du délégué auprès du médecin sélectionné
+  demandesMedecin: DemandeRdv[] = [];
+  isLoadingDemandes = false;
+  demandesError = '';
+  annulationEnCours: string | null = null;
 
   searchNom = '';
   searchRegionId = '';
@@ -56,7 +83,8 @@ export class SearchComponent {
     private medecinService: MedecinService,
     private creneauService: CreneauService,
     private rendezVousService: RendezVousService,
-    private authService: AuthService
+    private authService: AuthService,
+    private demandeService: DemandeRdvService
   ) {
     this.medecinService.getSpecialites().subscribe({
       next: (response) => {
@@ -72,6 +100,10 @@ export class SearchComponent {
         }
       },
     });
+  }
+
+  ngOnInit(): void {
+    this.modeRdv = this.modeRdvInitial;
     this.rechercher();
   }
 
@@ -103,7 +135,13 @@ export class SearchComponent {
     this.isSearching = true;
     this.hasSearched = true;
     this.showSpecialiteDropdown = false;
-    this.medecinService.rechercher({
+    const requete = this.modeRdv === 'demander-rdv'
+      ? this.medecinService.rechercherDemanderRdv({
+          nom: this.searchNom || undefined,
+          specialites: this.searchSpecialites.length > 0 ? this.searchSpecialites : undefined,
+          regionId: this.searchRegionId || undefined,
+        })
+      : this.medecinService.rechercherReserverRdv({
       searchDateDebut: this.searchDateDebut,
       searchDateFin: this.searchDateFin,
       nom: this.searchNom || undefined,
@@ -111,7 +149,8 @@ export class SearchComponent {
       regionId: this.searchRegionId || undefined,
       heureDebut: this.searchHeureDebut ? `${this.searchHeureDebut}:00` : undefined,
       heureFin: this.searchHeureFin ? `${this.searchHeureFin}:00` : undefined,
-    }).subscribe({
+    });
+    requete.subscribe({
       next: (response) => {
         this.isSearching = false;
         if (response.success) {
@@ -125,6 +164,83 @@ export class SearchComponent {
         this.isSearching = false;
         this.doctors = [];
         this.searchError = err?.error?.message ?? 'Erreur lors de la recherche des médecins.';
+      },
+    });
+  }
+
+  changerModeRdv(mode: ModeRdv): void {
+    if (this.modeRdv !== mode) {
+      this.modeRdv = mode;
+      this.rechercher();
+    }
+  }
+
+  ouvrirDemande(doctor: MedecinResponse, event?: Event): void {
+    event?.stopPropagation();
+    this.medecinDemande = {
+      id: doctor.id,
+      nom: doctor.nom,
+      prenom: doctor.prenom,
+      specialiteLibelle: this.specialiteLibelle(doctor.specialite),
+    };
+    this.showDemandeModal = true;
+  }
+
+  fermerDemande(): void {
+    this.showDemandeModal = false;
+  }
+
+  /** Nouvelle demande envoyée depuis la popup : ajoutée en tête de la liste du médecin affiché. */
+  onDemandeEnvoyee(demande: DemandeRdv): void {
+    if (this.selectedDoctor && demande.medecinId === this.selectedDoctor.id) {
+      this.demandesMedecin = [demande, ...this.demandesMedecin];
+    }
+  }
+
+  /** Une demande est déjà en attente auprès du médecin affiché. */
+  get demandeEnAttente(): boolean {
+    return this.demandesMedecin.some((d) => d.statut === 'EN_ATTENTE');
+  }
+
+  chargerDemandesMedecin(doctor: MedecinResponse): void {
+    this.demandesMedecin = [];
+    this.demandesError = '';
+    this.isLoadingDemandes = true;
+    this.demandeService.mesDemandes().subscribe({
+      next: (res) => {
+        this.isLoadingDemandes = false;
+        if (res.success) {
+          this.demandesMedecin = res.data
+            .filter((d) => d.medecinId === doctor.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        } else {
+          this.demandesError = res.message;
+        }
+      },
+      error: (err) => {
+        this.isLoadingDemandes = false;
+        this.demandesError = err?.error?.message ?? 'Impossible de charger vos demandes.';
+      },
+    });
+  }
+
+  annulerDemande(d: DemandeRdv): void {
+    if (!confirm(`Retirer votre demande de rendez-vous auprès du Dr ${d.medecinPrenom} ${d.medecinNom} ?`)) {
+      return;
+    }
+    this.annulationEnCours = d.id;
+    this.demandeService.annuler(d.id).subscribe({
+      next: (res) => {
+        this.annulationEnCours = null;
+        if (res.success) {
+          this.demandesMedecin = this.demandesMedecin.map((x) => (x.id === res.data.id ? res.data : x));
+        } else {
+          this.demandesError = res.message;
+        }
+      },
+      error: (err) => {
+        this.annulationEnCours = null;
+        this.demandesError = err?.error?.message ?? "Erreur lors de l'annulation.";
       },
     });
   }
@@ -153,6 +269,11 @@ export class SearchComponent {
 
   selectDoctor(doctor: MedecinResponse): void {
     this.selectedDoctor = doctor;
+    // Onglet « Demander un RDV » : on affiche les demandes du délégué, pas les créneaux
+    if (this.modeRdv === 'demander-rdv') {
+      this.chargerDemandesMedecin(doctor);
+      return;
+    }
     this.creneaux = [];
     this.creneauxError = '';
     this.isLoadingCreneaux = true;
@@ -179,6 +300,8 @@ export class SearchComponent {
     this.selectedDoctor = null;
     this.creneaux = [];
     this.creneauxError = '';
+    this.demandesMedecin = [];
+    this.demandesError = '';
   }
 
   selectCreneau(creneau: CreneauResponse): void {

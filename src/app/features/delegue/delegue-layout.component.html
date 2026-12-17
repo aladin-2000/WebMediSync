@@ -7,10 +7,13 @@
         <app-delegue-home (navigateTo)="onPageChange($event)"></app-delegue-home>
       }
       @if (activePage === 'search') {
-        <app-search></app-search>
+        <app-search [modeRdvInitial]="modeRdvRecherche"></app-search>
       }
       @if (activePage === 'planning') {
         <app-planning></app-planning>
+      }
+      @if (activePage === 'demandes') {
+        <app-delegue-demandes (navigateTo)="onPageChange($event)"></app-delegue-demandes>
       }
       @if (activePage === 'history') {
         <app-history></app-history>

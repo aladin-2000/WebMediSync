@@ -1,6 +1,7 @@
 export interface DelegueResponse {
   id: string;
   userId: string;
+  email: string | null;
   laboratoireId: string | null;
   laboName: string | null;
   nom: string;
@@ -31,6 +32,8 @@ export interface ModifierDelegueRequest {
 
 export interface AdminUpdateDelegueRequest {
   userId: string;
+  /** Nouvel email (envoyé seulement s'il change). */
+  email?: string;
   nom: string;
   prenom: string;
   telephone?: string;

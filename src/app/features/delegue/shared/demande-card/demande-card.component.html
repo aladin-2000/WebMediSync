@@ -1,0 +1,51 @@
+<div class="card" [ngClass]="classeStatut(demande.statut)">
+  <div class="card-head">
+    <div>
+      @if (afficherMedecin) {
+        <div class="medecin">Dr. {{ demande.medecinPrenom }} {{ demande.medecinNom }}</div>
+        @if (demande.medecinSpecialite) { <div class="sub">{{ demande.medecinSpecialite }}</div> }
+      } @else {
+        <div class="medecin">Demande du {{ demande.createdAt | date: 'dd/MM/yyyy' }}</div>
+      }
+    </div>
+    <span class="badge" [ngClass]="classeStatut(demande.statut)">{{ statutLibelles[demande.statut] }}</span>
+  </div>
+
+  @if (demande.statut === 'ACCEPTEE' && demande.dateRendezVous) {
+    <div class="rdv-fixe">
+      <i class="ti ti-calendar-check"></i>
+      Rendez-vous le <strong>{{ demande.dateRendezVous | date: 'EEEE dd/MM/yyyy' }}</strong>
+      à <strong>{{ heure(demande.heureDebut) }}</strong> – {{ heure(demande.heureFin) }}
+      @if (voirPlanning.observed) {
+        <button class="btn-link" (click)="voirPlanning.emit()">Voir mon planning</button>
+      }
+    </div>
+  }
+
+  @if (demande.statut === 'REFUSEE') {
+    <div class="refus">
+      <i class="ti ti-circle-x"></i>
+      {{ demande.motifRefus ? 'Motif : « ' + demande.motifRefus + ' »' : 'Le médecin a décliné la demande.' }}
+    </div>
+  }
+
+  @if (demande.message) {
+    <p class="message">« {{ demande.message }} »</p>
+  }
+
+  <div class="meta">
+    <span><i class="ti ti-clock"></i> Envoyée le {{ demande.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</span>
+    @if (periode) { <span><i class="ti ti-calendar"></i> Souhaitée {{ periode }}</span> }
+    @if (demande.preferenceMoment && demande.preferenceMoment !== 'INDIFFERENT') {
+      <span><i class="ti ti-sun"></i> {{ demande.preferenceMomentLibelle }}</span>
+    }
+  </div>
+
+  @if (demande.statut === 'EN_ATTENTE') {
+    <div class="actions">
+      <button class="btn danger" [disabled]="enCours" (click)="annuler.emit(demande)">
+        <i class="ti ti-x"></i> {{ enCours ? 'Annulation…' : 'Annuler la demande' }}
+      </button>
+    </div>
+  }
+</div>

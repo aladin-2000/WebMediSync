@@ -1,0 +1,81 @@
+<app-modal title="Demande de rendez-vous" [visible]="visible" [maxWidth]="520" (close)="fermer()">
+  <div class="modal-body">
+    @if (medecin) {
+      <div class="medecin-rappel">
+        <i class="ti ti-stethoscope"></i>
+        <div>
+          <div class="medecin-nom">Dr. {{ medecin.prenom }} {{ medecin.nom }}</div>
+          @if (medecin.specialiteLibelle) { <div class="medecin-spec">{{ medecin.specialiteLibelle }}</div> }
+        </div>
+      </div>
+    }
+
+    @if (envoi) {
+      <div class="success">
+        <i class="ti ti-circle-check"></i>
+        <div>
+          <strong>Demande envoyée !</strong>
+          <p>Le médecin va vous proposer un créneau. Vous serez notifié, et vous pouvez suivre la demande dans « Mes demandes ».</p>
+        </div>
+      </div>
+    } @else {
+      <p class="intro">Le médecin choisira lui-même la date et l'heure du rendez-vous. Vous pouvez lui indiquer vos préférences.</p>
+
+      <div class="field">
+        <label for="demande-message">Message (optionnel)</label>
+        <textarea
+          id="demande-message"
+          rows="4"
+          [(ngModel)]="message"
+          [attr.maxlength]="messageMax"
+          placeholder="Objet de la visite, produit à présenter, contraintes…"
+        ></textarea>
+        <span class="counter">{{ message.length }} / {{ messageMax }}</span>
+      </div>
+
+      <div class="field">
+        <label>Période souhaitée (optionnel)</label>
+        <div class="date-range">
+          <div class="input-group">
+            <span class="label-small">Du</span>
+            <input type="date" [min]="todayISO" [(ngModel)]="dateDebut" aria-label="Date de début souhaitée">
+          </div>
+          <div class="input-group">
+            <span class="label-small">Au</span>
+            <input type="date" [min]="dateDebut || todayISO" [(ngModel)]="dateFin" aria-label="Date de fin souhaitée">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Moment préféré</label>
+        <div class="segmented" role="radiogroup">
+          @for (p of preferences; track p.valeur) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="preference === p.valeur"
+              [class.active]="preference === p.valeur"
+              (click)="preference = p.valeur"
+            >{{ p.libelle }}</button>
+          }
+        </div>
+      </div>
+
+      @if (errorMessage) {
+        <div class="error"><i class="ti ti-alert-triangle"></i> {{ errorMessage }}</div>
+      }
+    }
+  </div>
+
+  <div class="modal-footer">
+    @if (envoi) {
+      <button class="btn primary" (click)="fermer()">Fermer</button>
+    } @else {
+      <button class="btn" (click)="fermer()">Annuler</button>
+      <button class="btn primary" [disabled]="isSending" (click)="envoyer()">
+        <i class="ti ti-send"></i> {{ isSending ? 'Envoi…' : 'Envoyer la demande' }}
+      </button>
+    }
+  </div>
+</app-modal>

@@ -34,7 +34,8 @@ export class MedecinService {
     return this.http.get<ApiResponse<MedecinResponse>>(`${this.baseUrl}/by-user/${userId}`);
   }
 
-  rechercher(params: {
+  /** Onglet « Réserver un RDV » : médecins ayant des créneaux libres sur la période. */
+  rechercherReserverRdv(params: {
     searchDateDebut: string;
     searchDateFin: string;
     nom?: string;
@@ -59,7 +60,23 @@ export class MedecinService {
     if (params.heureFin) {
       query += `&heureFin=${encodeURIComponent(params.heureFin)}`;
     }
-    return this.http.get<ApiResponse<MedecinResponse[]>>(`${this.baseUrl}/recherche?${query}`);
+    return this.http.get<ApiResponse<MedecinResponse[]>>(`${this.baseUrl}/recherche-reserver-rdv?${query}`);
+  }
+
+  /** Onglet « Demander un RDV » : médecins validés et actifs, avec ou sans créneau libre. */
+  rechercherDemanderRdv(params:{ nom?: string; specialites?: string[]; regionId?: string }): Observable<ApiResponse<MedecinResponse[]>> {
+    const parts: string[] = [];
+    if (params.nom) {
+      parts.push(`nom=${encodeURIComponent(params.nom)}`);
+    }
+    if (params.specialites && params.specialites.length > 0) {
+      parts.push(`specialites=${encodeURIComponent(params.specialites.join(','))}`);
+    }
+    if (params.regionId) {
+      parts.push(`regionId=${encodeURIComponent(params.regionId)}`);
+    }
+    const query = parts.length ? `?${parts.join('&')}` : '';
+    return this.http.get<ApiResponse<MedecinResponse[]>>(`${this.baseUrl}/recherche-demander-rdv${query}`);
   }
 
   getSpecialites(): Observable<ApiResponse<SpecialiteOption[]>> {
